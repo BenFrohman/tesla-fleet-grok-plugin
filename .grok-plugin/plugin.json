@@ -1,0 +1,21 @@
+{
+  "name": "tesla-fleet",
+  "version": "1.0.0",
+  "description": "Tesla Fleet API plugin and zero-dependency CLI: generate the prime256v1 virtual-key pair, host and pair the key, register the partner domain, list vehicles, and read battery, climate, lock, and software status. Every vehicle control command (wake, climate, lock, unlock, charging, honk, flash) is a dry-run preview unless --execute is passed after the user's explicit confirmation. Tokens stay in environment variables.",
+  "author": {
+    "name": "Benjamin Frohman",
+    "url": "https://github.com/BenFrohman"
+  },
+  "homepage": "https://github.com/BenFrohman/tesla-fleet-grok-plugin",
+  "repository": "https://github.com/BenFrohman/tesla-fleet-grok-plugin",
+  "license": "MIT",
+  "keywords": [
+    "tesla-fleet",
+    "tesla fleet api",
+    "tesla virtual key",
+    "vehicle status"
+  ],
+  "skills": [
+    "./skills/tesla-fleet"
+  ]
+}

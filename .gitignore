@@ -1,0 +1,23 @@
+# Keys: never commit private or public key material
+*.pem
+*.key
+private-key*
+public-key*
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Tooling output
+unittest.log
+.vercel/

@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "region": "na",
+  "summary": {
+    "battery_percent": 77,
+    "battery_range_miles": 201.5,
+    "charge_limit_percent": 80,
+    "charging_state": "Stopped",
+    "climate_on": false,
+    "display_name": "Example",
+    "inside_temp_c": 21,
+    "locked": true,
+    "outside_temp_c": 4.5,
+    "sentry_mode": false,
+    "software_version": "2026.44.25 example",
+    "state": "online",
+    "vin": "5YJ3E1EA7KF000316"
+  }
+}

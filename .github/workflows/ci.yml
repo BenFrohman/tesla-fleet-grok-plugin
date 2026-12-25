@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install OpenSSL
+        run: openssl version
+
+      - name: Compile
+        run: python3 -m py_compile scripts/tesla_fleet.py tests/test_tesla_fleet.py
+
+      - name: Validate plugin manifest and skill
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          m = json.loads(pathlib.Path(".grok-plugin/plugin.json").read_text())
+          assert m["name"] == "tesla-fleet" and m["license"] == "MIT", m
+          for s in m.get("skills", []):
+              assert (pathlib.Path(s) / "SKILL.md").is_file(), s
+          skill = pathlib.Path("skills/tesla-fleet/SKILL.md").read_text()
+          assert skill.startswith("---\n") and "\nname: tesla-fleet\n" in skill
+          print("manifest OK")
+          PY
+
+      - name: Unit tests (100% pass, zero skips)
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v 2>&1 | tee unittest.log
+          if grep -Eq "\.\.\. (skipped|FAIL|ERROR)|^(FAILED|OK \(skipped)" unittest.log; then echo "failing or non-passing tests found"; exit 1; fi
+          grep -q "^OK$" unittest.log
+          grep -Eq "^Ran [1-9][0-9]* tests?" unittest.log
+
+      - name: Offline dry run
+        run: bash examples/dry_run.sh
+
+      - name: Secret, key, and local-path scan (working tree + git history)
+        run: |
+          set -euo pipefail
+          fail=0
+          scan() {
+            local label="$1" pattern="$2"
+            if git grep -nIE -e "$pattern" HEAD -- . ; then echo "hygiene: $label found in working tree"; fail=1; fi
+            for c in $(git rev-list --all); do
+              if git grep -nIE -e "$pattern" "$c" -- . ; then echo "hygiene: $label found in commit $c"; fail=1; fi
+            done
+          }
+          scan "local workspace path" '/work''space/'
+          scan "home directory path" '/ho''me/[a-z]'
+          scan "private key material" '-----[B]EGIN ([A-Z ]*)?PRIVATE KEY'
+          scan "secret-like token" '(xai-[A-Za-z0-9]{16,}|sk-[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})'
+          scan "assigned Tesla secret" 'TESLA_(ACCESS_TOKEN|PARTNER_TOKEN|CLIENT_SECRET|CLIENT_ID)[[:space:]]*=[[:space:]]*["'"'"']?[A-Za-z0-9._-]{12,}'
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '\.(example|sample|template)$'; then echo "hygiene: .env file tracked"; fail=1; fi
+          if git ls-files | grep -E '\.(pem|key)$|(^|/)private-key'; then echo "hygiene: key file tracked"; fail=1; fi
+          exit "$fail"
