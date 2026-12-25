@@ -363,15 +363,24 @@ def cmd_keygen(args: argparse.Namespace) -> int:
     openssl = shutil.which("openssl")
     if not openssl:
         raise CliError("openssl not found on PATH; install OpenSSL to generate the keypair", 3)
-    existing = [p.name for p in (priv, pub) if p.exists()]
+    # lexists: a dangling symlink counts as existing, so it is refused (or replaced with --force)
+    # instead of crashing later in os.open(..., O_EXCL).
+    existing = [p.name for p in (priv, pub) if os.path.lexists(p)]
     if existing and not args.force:
         raise CliError(
             f"refusing to overwrite existing {', '.join(existing)} in the output directory (use --force)"
         )
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if out_dir.exists() and not out_dir.is_dir():
+        raise CliError(f"--out-dir {out_dir} exists and is not a directory")
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise CliError(f"cannot create --out-dir {out_dir}: {e.strerror or e}", 3)
     if args.force:
         for p in (priv, pub):
-            if p.exists():
+            if os.path.lexists(p):
+                if p.is_dir() and not p.is_symlink():
+                    raise CliError(f"cannot overwrite {p}: it is a directory")
                 p.unlink()
     old_umask = os.umask(0o077)
     try:
@@ -689,6 +698,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     except KeyboardInterrupt:
         sys.stderr.write("interrupted\n")
         return 130
+    except Exception as e:  # never print an unredacted traceback (it could echo request headers)
+        sys.stderr.write(redact(f"error: unexpected {type(e).__name__}: {e}") + "\n")
+        return 3
 
 
 if __name__ == "__main__":
